@@ -88,3 +88,23 @@ También se puede ejecutar un notebook completo desde la terminal:
 ```bash
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=aa2-p2 01_eleccion_arquitectura.ipynb
 ```
+
+## Flujo de trabajo
+
+Trabajamos en paralelo con git sobre este repositorio:
+
+- **Ramas:** cada uno trabaja **solo en su rama y en su notebook**:
+  - `eliminacion-ruido` → Aimar → `02_eliminacion_ruido.ipynb`
+  - `superresolucion` → Pablo → `03_superresolucion.ipynb`
+- **Ficheros con prefijo:** cada notebook guarda sus figuras, modelos y resultados con su prefijo (`02_`, `03_`), así no hay conflictos entre ramas.
+- **`utils.py` queda congelado** tras la fase 1 (base común). Las funciones nuevas se escriben en el notebook propio, salvo que se acuerde entre los dos moverlas a `utils.py`.
+- **Integración:** al terminar, cada uno abre un **Pull Request hacia `main`**, que **revisa el compañero** antes de fusionarlo.
+- **Ejecución final:** los tres notebooks se ejecutan de principio a fin en el **ordenador con GPU**, para que todas las salidas, tiempos y figuras del repositorio sean coherentes entre sí.
+
+```bash
+git checkout eliminacion-ruido      # o: git checkout superresolucion
+git pull origin main                # traer los cambios comunes
+# ... trabajar, commits pequeños en español ...
+git push origin eliminacion-ruido
+gh pr create --base main            # al terminar: Pull Request para revisión
+```
