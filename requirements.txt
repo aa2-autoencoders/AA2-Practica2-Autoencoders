@@ -1,0 +1,27 @@
+# Entorno de la Práctica 2 de AA2 (Autoencoders) - Python 3.11
+#
+# NOTA SOBRE PYTORCH CON GPU (CUDA):
+# En Windows, "pip install torch" instala por defecto la versión SOLO CPU.
+# Para usar una GPU NVIDIA, instala primero torch y torchvision desde el
+# índice oficial de PyTorch con la versión de CUDA compatible con tu driver
+# (comprueba la versión con "nvidia-smi"). Nosotros usamos CUDA 13.0 (cu130):
+#
+#   pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu130
+#
+# y después el resto:
+#
+#   pip install -r requirements.txt
+#
+# Sin GPU basta con "pip install -r requirements.txt" (instala la versión CPU);
+# el código detecta el dispositivo automáticamente y funciona igual en CPU.
+
+torch==2.14.1
+torchvision==0.29.1
+numpy==2.4.6
+pandas==3.1.2
+matplotlib==3.11.2
+scikit-image==0.26.0
+jupyter==1.1.1
+notebook==7.6.5
+ipykernel==7.4.0
+nbconvert==7.17.2
