@@ -27,7 +27,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import torch.optim as optim
 from skimage.metrics import structural_similarity
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader, TensorDataset, random_split
 from torchvision import datasets
 from torchvision.transforms import v2
 
@@ -76,12 +76,45 @@ def get_device():
 # ---------------------------------------------------------------------------
 # Datos
 # ---------------------------------------------------------------------------
-def get_loaders(batch_size=64):
-    """Crea los DataLoaders de MNIST con la misma transformación que el código base.
+# Transformación limpia del código base: a Tensor y escalado [0.0, 1.0].
+# Se mantiene como referencia: get_loaders produce exactamente el mismo resultado
+# precargando los datos (ver precargar_mnist), y la usamos para comprobarlo.
+transform = v2.Compose([
+    v2.ToImage(),
+    v2.ToDtype(torch.float32, scale=True)
+])
 
-    El conjunto de entrenamiento original (60.000 imágenes) se separa en
-    54.000 de entrenamiento y 6.000 de validación con semilla fija. El test
-    (10.000 imágenes) no se baraja.
+
+def precargar_mnist(train):
+    """Carga MNIST una sola vez en memoria como TensorDataset.
+
+    Aplicar `transform` imagen a imagen en cada época es lento (conversión PIL ->
+    tensor en CPU para 60.000 imágenes en cada pasada). Como la transformación es
+    determinista, la aplicamos una única vez a todo el conjunto: ToImage +
+    ToDtype(float32, scale=True) sobre una imagen uint8 equivale a convertir a
+    float32 y escalar a [0, 1] (uint8 / 255), con forma [N, 1, 28, 28].
+    Usamos la misma operación que torchvision internamente, multiplicar por
+    1/255, para que el resultado sea idéntico bit a bit (dividir entre 255
+    difiere en el último bit de algunos valores, ~6e-8).
+
+    Args:
+        train (bool): True para el conjunto de entrenamiento (60k), False para test (10k).
+
+    Returns:
+        TensorDataset: pares (imagen [1, 28, 28] float32 en [0, 1], etiqueta).
+    """
+    mnist = datasets.MNIST(root=DIR_DATOS, train=train, download=True)
+    imagenes = mnist.data.unsqueeze(1).to(torch.float32).mul_(1.0 / 255)  # N, 28, 28 (uint8) -> N, 1, 28, 28 (float32)
+    return TensorDataset(imagenes, mnist.targets)
+
+
+def get_loaders(batch_size=64):
+    """Crea los DataLoaders de MNIST, equivalentes a usar la transformación del código base.
+
+    Los datos se precargan en memoria (precargar_mnist) para acelerar el
+    entrenamiento. El conjunto de entrenamiento original (60.000 imágenes) se
+    separa en 54.000 de entrenamiento y 6.000 de validación con semilla fija.
+    Solo se baraja el entrenamiento; el test (10.000 imágenes) no se baraja.
 
     Args:
         batch_size (int): tamaño de lote (64 por defecto, como en clase).
@@ -89,14 +122,8 @@ def get_loaders(batch_size=64):
     Returns:
         tuple: (train_loader, val_loader, test_loader)
     """
-    # Transformación limpia: a Tensor y escalado [0.0, 1.0] (igual que en clase)
-    transform = v2.Compose([
-        v2.ToImage(),
-        v2.ToDtype(torch.float32, scale=True)
-    ])
-
-    train_completo = datasets.MNIST(root=DIR_DATOS, train=True, download=True, transform=transform)
-    test_dataset = datasets.MNIST(root=DIR_DATOS, train=False, download=True, transform=transform)
+    train_completo = precargar_mnist(train=True)
+    test_dataset = precargar_mnist(train=False)
 
     # Separación 54k / 6k reproducible (generador propio con semilla fija)
     generador = torch.Generator().manual_seed(SEMILLA)
