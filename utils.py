@@ -29,7 +29,6 @@ import torch.optim as optim
 from skimage.metrics import structural_similarity
 from torch.utils.data import DataLoader, TensorDataset, random_split
 from torchvision import datasets
-from torchvision.transforms import v2
 
 # ---------------------------------------------------------------------------
 # Rutas del proyecto (relativas a la carpeta donde está este fichero)
@@ -76,32 +75,12 @@ def get_device():
 # ---------------------------------------------------------------------------
 # Datos
 # ---------------------------------------------------------------------------
-# Transformación limpia del código base: a Tensor y escalado [0.0, 1.0].
-# Se mantiene como referencia: get_loaders produce exactamente el mismo resultado
-# precargando los datos (ver precargar_mnist), y la usamos para comprobarlo.
-transform = v2.Compose([
-    v2.ToImage(),
-    v2.ToDtype(torch.float32, scale=True)
-])
-
-
 def precargar_mnist(train):
-    """Carga MNIST una sola vez en memoria como TensorDataset.
+    """Carga MNIST una sola vez en memoria, con píxeles float32 en [0, 1] y forma [N, 1, 28, 28].
 
-    Aplicar `transform` imagen a imagen en cada época es lento (conversión PIL ->
-    tensor en CPU para 60.000 imágenes en cada pasada). Como la transformación es
-    determinista, la aplicamos una única vez a todo el conjunto: ToImage +
-    ToDtype(float32, scale=True) sobre una imagen uint8 equivale a convertir a
-    float32 y escalar a [0, 1] (uint8 / 255), con forma [N, 1, 28, 28].
-    Usamos la misma operación que torchvision internamente, multiplicar por
-    1/255, para que el resultado sea idéntico bit a bit (dividir entre 255
-    difiere en el último bit de algunos valores, ~6e-8).
-
-    Args:
-        train (bool): True para el conjunto de entrenamiento (60k), False para test (10k).
-
-    Returns:
-        TensorDataset: pares (imagen [1, 28, 28] float32 en [0, 1], etiqueta).
+    Es lo mismo que la transformación de clase (ToImage + ToDtype(float32, scale=True)),
+    pero aplicada una única vez a todo el conjunto en lugar de imagen a imagen en
+    cada época, lo que acelera mucho el entrenamiento.
     """
     mnist = datasets.MNIST(root=DIR_DATOS, train=train, download=True)
     imagenes = mnist.data.unsqueeze(1).to(torch.float32).mul_(1.0 / 255)  # N, 28, 28 (uint8) -> N, 1, 28, 28 (float32)
@@ -109,12 +88,9 @@ def precargar_mnist(train):
 
 
 def get_loaders(batch_size=64):
-    """Crea los DataLoaders de MNIST, equivalentes a usar la transformación del código base.
+    """Crea los DataLoaders de MNIST: 54.000 entrenamiento / 6.000 validación / 10.000 test.
 
-    Los datos se precargan en memoria (precargar_mnist) para acelerar el
-    entrenamiento. El conjunto de entrenamiento original (60.000 imágenes) se
-    separa en 54.000 de entrenamiento y 6.000 de validación con semilla fija.
-    Solo se baraja el entrenamiento; el test (10.000 imágenes) no se baraja.
+    La separación entrenamiento/validación usa una semilla fija. Solo se baraja el entrenamiento.
 
     Args:
         batch_size (int): tamaño de lote (64 por defecto, como en clase).
@@ -316,22 +292,21 @@ def obtener_ejemplos(modelo, test_loader, fn_entrada, device=None, indices=INDIC
     return originales.cpu(), entradas.cpu(), salidas.cpu()
 
 
-def mostrar_matriz(originales, entradas, salidas, titulo, nombre_fichero, etiqueta_fila2="Con ruido", n=10):
+def mostrar_matriz(originales, entradas, salidas, titulo, nombre_fichero, etiqueta_fila2="Con ruido",
+                   etiqueta_fila3="Autoencoder", n=10):
     """Dibuja la matriz de 3 filas que pide el enunciado y la guarda en figuras/.
 
-    Fila 1: "Original", fila 2: entrada del modelo (con ruido o reducida) y
-    fila 3: "Autoencoder". El nombre de cada fila aparece a la izquierda.
-    Se usa interpolation='nearest' para ver los píxeles reales (importante en
-    las imágenes reducidas).
+    Fila 1: original, fila 2: entrada del modelo (con ruido o reducida) y fila 3: salida.
+    Se usa interpolation='nearest' para ver los píxeles reales (importante en las imágenes reducidas).
 
     Args:
         originales, entradas, salidas (Tensor): lotes [N, 1, H, W] (las entradas pueden ser más pequeñas).
         titulo (str): título de la figura.
         nombre_fichero (str): nombre del PNG (con prefijo del notebook, p. ej. '01_...png').
-        etiqueta_fila2 (str): nombre de la segunda fila ("Con ruido", "Reducida 7x7", ...).
+        etiqueta_fila2, etiqueta_fila3 (str): nombres de la segunda y la tercera fila.
         n (int): número de columnas (imágenes) a mostrar.
     """
-    filas = [(originales, "Original"), (entradas, etiqueta_fila2), (salidas, "Autoencoder")]
+    filas = [(originales, "Original"), (entradas, etiqueta_fila2), (salidas, etiqueta_fila3)]
     fig, axes = plt.subplots(3, n, figsize=(1.5 * n, 5))
 
     for f, (imagenes, etiqueta) in enumerate(filas):
@@ -357,7 +332,7 @@ def curvas_entrenamiento(historiales, titulo, nombre_fichero):
         titulo (str): título de la figura.
         nombre_fichero (str): nombre del PNG en figuras/.
     """
-    fig, ax = plt.subplots(figsize=(8, 5))
+    fig, ax = plt.subplots(figsize=(10, 5))
     colores = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
     for k, (nombre, historial) in enumerate(historiales.items()):
@@ -370,7 +345,7 @@ def curvas_entrenamiento(historiales, titulo, nombre_fichero):
     ax.set_ylabel("Loss (MSE)")
     ax.set_title(titulo)
     ax.grid(alpha=0.3)
-    ax.legend()
+    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))  # fuera del gráfico para no tapar curvas
     plt.tight_layout()
     _guardar_figura(fig, nombre_fichero)
     plt.show()

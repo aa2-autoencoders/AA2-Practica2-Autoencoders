@@ -21,3 +21,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Enunciado de la práctica (es del profesor, no se sube)
+*.pdf
