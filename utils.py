@@ -9,7 +9,8 @@ Las usan los tres notebooks del proyecto:
 Partimos del código base de la asignatura (PyTorch, torchvision.transforms.v2,
 MSELoss, Adam lr=0.001, batch 64) y lo hacemos genérico: la entrada del modelo
 se obtiene aplicando una función de transformación (fn_entrada) a la imagen
-limpia, y el objetivo es SIEMPRE la imagen limpia de 28x28.
+limpia, y el objetivo es la imagen limpia de 28x28 (o, en superresolución,
+la imagen limpia a otra resolución mediante fn_objetivo).
 
 Autores: Aimar Daniel Alejandro Santana y Pablo Martínez Suárez.
 """
@@ -42,7 +43,7 @@ DIR_RESULTADOS = RAIZ / "resultados"
 # Semillas fijas para que todos los experimentos sean comparables
 SEMILLA = 42             # semilla general (pesos, barajado, ruido de entrenamiento)
 SEMILLA_VALIDACION = 123  # semilla del ruido de validación
-SEMILLA_TEST = 2024       # semilla del ruido de test y de las figuras
+SEMILLA_TEST = 2026       # semilla del ruido de test y de las figuras
 
 # Índices fijos del conjunto de test: la primera aparición de cada dígito 0-9.
 # Se usan en TODAS las matrices de imágenes para poder comparar experimentos.
@@ -160,7 +161,7 @@ def _rng_fijo(semilla, device):
 # ---------------------------------------------------------------------------
 # Entrenamiento y evaluación
 # ---------------------------------------------------------------------------
-def _loss_validacion(modelo, val_loader, fn_entrada, criterion, device):
+def _loss_validacion(modelo, val_loader, fn_entrada, fn_objetivo, criterion, device):
     """MSE medio en validación (con ruido reproducible gracias a la semilla fija)."""
     modelo.eval()
     perdida_total = 0.0
@@ -169,15 +170,16 @@ def _loss_validacion(modelo, val_loader, fn_entrada, criterion, device):
             for images, _ in val_loader:
                 images = images.to(device)
                 reconstruccion = modelo(fn_entrada(images))
-                perdida_total += criterion(reconstruccion, images).item()
+                perdida_total += criterion(reconstruccion, fn_objetivo(images)).item()
     return perdida_total / len(val_loader)
 
 
-def entrenar(modelo, train_loader, val_loader, fn_entrada, epochs=10, lr=0.001, device=None):
+def entrenar(modelo, train_loader, val_loader, fn_entrada, epochs=10, lr=0.001, device=None,
+             fn_objetivo=identidad):
     """Entrena un autoencoder con el mismo bucle que el código base, pero genérico.
 
     En cada lote la entrada del modelo es fn_entrada(imagen_limpia) y el objetivo
-    es siempre la imagen limpia de 28x28 (MSELoss + Adam).
+    es fn_objetivo(imagen_limpia), por defecto la propia imagen limpia de 28x28 (MSELoss + Adam).
 
     Args:
         modelo (nn.Module): autoencoder a entrenar (ya en el dispositivo).
@@ -186,6 +188,7 @@ def entrenar(modelo, train_loader, val_loader, fn_entrada, epochs=10, lr=0.001, 
         epochs (int): número de épocas (10 por defecto).
         lr (float): tasa de aprendizaje de Adam (0.001 por defecto).
         device (torch.device): dispositivo; si es None se usa get_device().
+        fn_objetivo (callable): transforma el lote limpio en el objetivo (identidad por defecto).
 
     Returns:
         tuple: (historial, tiempo_total) donde historial = {'train': [...], 'val': [...]}
@@ -214,14 +217,14 @@ def entrenar(modelo, train_loader, val_loader, fn_entrada, epochs=10, lr=0.001, 
             reconstruccion = modelo(entradas)
 
             # La pérdida es la diferencia entre la imagen ORIGINAL limpia y la reconstrucción
-            loss = criterion(reconstruccion, images)
+            loss = criterion(reconstruccion, fn_objetivo(images))
             loss.backward()
             optimizer.step()
 
             perdida_total += loss.item()
 
         perdida_media = perdida_total / len(train_loader)
-        perdida_val = _loss_validacion(modelo, val_loader, fn_entrada, criterion, device)
+        perdida_val = _loss_validacion(modelo, val_loader, fn_entrada, fn_objetivo, criterion, device)
         historial["train"].append(perdida_media)
         historial["val"].append(perdida_val)
         print(f"Epoch {epoch+1}/{epochs} | Loss de Reconstrucción (MSE): {perdida_media:.4f} | Validación: {perdida_val:.4f}")
@@ -233,12 +236,13 @@ def entrenar(modelo, train_loader, val_loader, fn_entrada, epochs=10, lr=0.001, 
     return historial, tiempo_total
 
 
-def evaluar(modelo, test_loader, fn_entrada, device=None):
+def evaluar(modelo, test_loader, fn_entrada, device=None, fn_objetivo=identidad):
     """Calcula MSE, PSNR (dB) y SSIM medios sobre TODO el conjunto de test.
 
     El ruido (si fn_entrada lo añade) es reproducible: se genera con una semilla fija.
     El PSNR y el SSIM se calculan imagen a imagen y se promedian
     (SSIM con skimage.metrics.structural_similarity, data_range=1.0).
+    La salida se compara con fn_objetivo(imagen_limpia), por defecto la imagen limpia.
 
     Returns:
         dict: {'MSE': ..., 'PSNR': ..., 'SSIM': ...}
@@ -252,8 +256,9 @@ def evaluar(modelo, test_loader, fn_entrada, device=None):
             for images, _ in test_loader:
                 images = images.to(device)
                 salidas = modelo(fn_entrada(images))
+                images = fn_objetivo(images)
 
-                # MSE por imagen: media sobre los 784 píxeles
+                # MSE por imagen: media sobre todos los píxeles
                 mse_img = ((salidas - images) ** 2).flatten(1).mean(dim=1)
                 errores.append(mse_img.cpu())
                 # PSNR por imagen con rango de píxel 1.0 (se evita log(0))

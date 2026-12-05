@@ -35,7 +35,7 @@ AA2-Practica2-Autoencoders/
 | `set_seed`, `get_device` | Reproducibilidad (semilla 42, cuDNN determinista) y selección de GPU/CPU. |
 | `get_loaders` | MNIST: 54.000 entrenamiento / 6.000 validación / 10.000 test, batch 64. |
 | `identidad`, `añadir_ruido`, `reducir_resolucion` | Transforman el lote limpio en la entrada del modelo. |
-| `entrenar` | Bucle de entrenamiento de clase (MSELoss + Adam lr=0.001): entrada `fn_entrada(x)`, objetivo la imagen limpia de 28x28. |
+| `entrenar` | Bucle de entrenamiento de clase (MSELoss + Adam lr=0.001): entrada `fn_entrada(x)`, objetivo la imagen limpia de 28x28 (u otra resolución con `fn_objetivo`). |
 | `evaluar` | MSE, PSNR (dB) y SSIM medios en todo el test, con ruido reproducible. |
 | `obtener_ejemplos`, `mostrar_matriz` | Matriz de 3 filas (Original / entrada / salida, con etiquetas configurables) con las mismas 10 imágenes del test (un dígito de cada clase). |
 | `curvas_entrenamiento` | Loss de entrenamiento y validación por época. |
