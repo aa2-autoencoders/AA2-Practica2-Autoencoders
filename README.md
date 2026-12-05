@@ -9,6 +9,8 @@ Usamos autoencoders sobre el conjunto **MNIST** para dos tareas:
 - **Eliminación de ruido:** el autoencoder recibe imágenes con ruido gaussiano (varios niveles de ruido) y devuelve la imagen limpia.
 - **Superresolución:** el autoencoder recibe imágenes reducidas (7x7, 14x14 y otras resoluciones) y genera imágenes de 28x28.
 
+La memoria de la práctica está en [`memoria/Memoria_Practica2_Autoencoders.pdf`](memoria/Memoria_Practica2_Autoencoders.pdf).
+
 Primero comparamos un autoencoder **denso** y uno **convolucional** en igualdad de condiciones para elegir la arquitectura base (`01_eleccion_arquitectura.ipynb`). Los resultados se muestran con matrices de tres filas: imágenes originales, imágenes con ruido o reducidas, y la salida del autoencoder.
 
 El enunciado de la práctica y el código base (clases `AutoencoderDenso` y `AutoencoderCNN`) son del profesor de la asignatura. No se incluyen en este repositorio; el código de los notebooks parte de esas clases y las extiende.
@@ -21,6 +23,7 @@ AA2-Practica2-Autoencoders/
 ├── 02_eliminacion_ruido.ipynb       # Eliminación de ruido (Aimar)
 ├── 03_superresolucion.ipynb         # Superresolución (Pablo)
 ├── utils.py                         # Funciones comunes: datos, entrenamiento, métricas, figuras
+├── memoria/                         # Memoria en PDF (y su fuente HTML con el logo)
 ├── figuras/                         # Figuras PNG (150 dpi) con prefijo del notebook: 01_, 02_, 03_
 ├── modelos/                         # Pesos .pth entrenados (+ .json con historial y tiempo)
 ├── resultados/                      # Tablas de métricas en CSV con prefijo del notebook

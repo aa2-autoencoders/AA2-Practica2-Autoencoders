@@ -24,3 +24,5 @@ desktop.ini
 
 # Enunciado de la práctica (es del profesor, no se sube)
 *.pdf
+# ...salvo la memoria de la práctica
+!memoria/*.pdf

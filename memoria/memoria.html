@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Práctica 2 · Autoencoders — Memoria</title>
+<style>
+  @page { size: A4; margin: 2cm 2cm 2cm 2cm; }
+  body { font-family: "Cambria", "Georgia", serif; font-size: 10.5pt; line-height: 1.4; color: #222; margin: 0; }
+  h1 { font-size: 15pt; color: #0068a3; border-bottom: 2px solid #f39c0b; padding-bottom: 3px; margin: 0 0 8px; }
+  h2 { font-size: 12pt; color: #0068a3; margin: 12px 0 5px; }
+  p { margin: 0 0 7px; text-align: justify; }
+  ul { margin: 0 0 7px; padding-left: 20px; }
+  li { margin-bottom: 2px; text-align: justify; }
+  code { font-family: "Consolas", monospace; font-size: 9pt; background: #f2f4f7; padding: 0 2px; }
+  table { border-collapse: collapse; margin: 4px auto 8px; font-size: 9.5pt; }
+  th, td { border: 1px solid #c9d2dc; padding: 3px 8px; text-align: right; }
+  th { background: #e8f1f8; text-align: center; }
+  td:first-child, th:first-child { text-align: left; }
+  figure { margin: 6px 0 10px; text-align: center; break-inside: avoid; }
+  figure img { width: 100%; }
+  figure.media img { width: 82%; }
+  figcaption { font-size: 9pt; color: #555; margin-top: 2px; }
+  .salto { break-before: page; }
+  h1, h2 { break-after: avoid; }
+  b.mejor { color: #0068a3; }
+
+  /* Portada */
+  .portada { height: 25.5cm; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .portada img { width: 5.5cm; margin-top: 1.2cm; }
+  .portada .uni { font-size: 15pt; margin-top: 0.6cm; color: #0068a3; }
+  .portada .asig { font-size: 13pt; margin-top: 2.6cm; color: #555; }
+  .portada .titulo { font-size: 26pt; font-weight: bold; margin-top: 0.4cm; color: #222; }
+  .portada .subtitulo { font-size: 14pt; margin-top: 0.3cm; color: #444; }
+  .portada .linea { width: 6cm; border-top: 3px solid #f39c0b; margin: 0.8cm 0; }
+  .portada .autores { margin-top: auto; font-size: 12.5pt; line-height: 1.7; }
+  .portada .fecha { margin-top: 0.6cm; font-size: 11pt; color: #555; }
+</style>
+</head>
+<body>
+
+<!-- ================= PORTADA ================= -->
+<div class="portada">
+  <img src="logo_ulpgc.png" alt="Logo ULPGC">
+  <div class="uni">Universidad de Las Palmas de Gran Canaria</div>
+  <div class="asig">Aprendizaje Automático II</div>
+  <div class="titulo">Práctica 2: Autoencoders</div>
+  <div class="subtitulo">Eliminación de ruido y superresolución sobre MNIST</div>
+  <div class="linea"></div>
+  <div class="autores">
+    Aimar Daniel Alejandro Santana<br>
+    Pablo Martínez Suárez
+  </div>
+  <div class="fecha">Curso 2026/2027 · Diciembre de 2026</div>
+</div>
+
+<!-- ================= 1. INTRODUCCIÓN ================= -->
+<div class="salto"></div>
+<h1>1. Introducción y metodología</h1>
+<p>El objetivo de la práctica es usar autoencoders sobre el conjunto MNIST para dos tareas: <b>eliminar el ruido</b> de imágenes contaminadas y <b>generar imágenes de superresolución</b> a partir de imágenes reducidas. Un autoencoder comprime la imagen en un espacio latente de 64 dimensiones (<i>encoder</i>) y la reconstruye a partir de él (<i>decoder</i>). En las dos tareas la idea es la misma: la <b>entrada</b> es una imagen estropeada (con ruido o reducida) y el <b>objetivo</b> es la imagen original limpia, de modo que la red aprende a restaurarla.</p>
+
+<p><b>Condiciones comunes.</b> Partimos del código base de clase (PyTorch, <code>MSELoss</code>, Adam con <code>lr=0.001</code>, batch 64) y entrenamos todos los modelos 10 épocas con la semilla 42. Las 60.000 imágenes de entrenamiento se dividen en 54.000 de entrenamiento y 6.000 de validación; las 10.000 de test solo se usan para la evaluación final. Las funciones comunes están en <code>utils.py</code>: el bucle de entrenamiento recibe una función <code>fn_entrada</code> que transforma la imagen limpia en la entrada del modelo (añadir ruido o reducir la resolución), así que el mismo código sirve para todas las tareas.</p>
+
+<p><b>Métricas</b> (sobre las 10.000 imágenes de test, frente a la imagen original): <b>MSE</b> (menor es mejor), <b>PSNR</b> en dB (mayor es mejor) y <b>SSIM</b>, la similitud estructural entre 0 y 1, más cercana a la percepción humana. El ruido de test se genera con una semilla fija, así que todos los modelos se evalúan con las mismas imágenes. Las matrices de resultados muestran siempre las mismas 10 imágenes del test, un dígito de cada clase.</p>
+
+<h2>1.1. Elección de la arquitectura</h2>
+<p>El enunciado pide elegir el tipo de autoencoder (denso o convolucional) que produzca mejor resultado. Comparamos las dos clases del código base en las mismas condiciones, en reconstrucción simple y en eliminación de ruido con σ = 0,5:</p>
+<table>
+  <tr><th>Tarea</th><th>Arquitectura</th><th>Parámetros</th><th>MSE</th><th>PSNR (dB)</th><th>SSIM</th></tr>
+  <tr><td>Reconstrucción</td><td>Denso</td><td>484.944</td><td>0,00684</td><td>22,49</td><td>0,9227</td></tr>
+  <tr><td>Reconstrucción</td><td><b>Convolucional</b></td><td><b>211.905</b></td><td><b>0,00244</b></td><td><b>26,75</b></td><td><b>0,9730</b></td></tr>
+  <tr><td>Ruido σ = 0,5</td><td>Denso</td><td>484.944</td><td>0,01652</td><td>18,31</td><td>0,7981</td></tr>
+  <tr><td>Ruido σ = 0,5</td><td><b>Convolucional</b></td><td><b>211.905</b></td><td><b>0,01089</b></td><td><b>20,01</b></td><td><b>0,8604</b></td></tr>
+</table>
+<p><b>Elegimos el autoencoder convolucional</b> (<code>AutoencoderCNN</code>): es mejor en las dos tareas y en las tres métricas (+4,26 dB en reconstrucción y +1,70 dB con ruido), con menos de la mitad de parámetros y un tiempo de entrenamiento similar (16-18 s por modelo en una RTX 4060 Ti). Las convoluciones aprovechan que los píxeles vecinos están relacionados y distinguen un trazo continuo del ruido independiente píxel a píxel; el denso, al aplanar la imagen, pierde esa estructura y produce salidas más borrosas. Su encoder (28x28 → 14x14 → 7x7 → 64) y su decoder simétrico son la base de las dos tareas.</p>
+
+<!-- ================= 2. RUIDO ================= -->
+<h1>2. Eliminación de ruido</h1>
+<p>Añadimos a la imagen ruido gaussiano aditivo, independiente en cada píxel, y recortamos al rango válido: x̃ = clamp(x + ε, 0, 1), con ε ~ N(0, σ²). Como los píxeles están en [0, 1], σ = 0,5 ya es un ruido muy fuerte. La arquitectura no necesita cambios, porque la entrada y la salida miden 28x28.</p>
+
+<h2>2.1. Nivel básico: σ = 0,5</h2>
+<figure>
+  <img src="../figuras/02_matriz_ruido_050.png" alt="Matriz de eliminación de ruido con sigma 0,5">
+  <figcaption>Figura 1. Eliminación de ruido con σ = 0,5. Fila 1: imágenes reales; fila 2: imágenes con ruido; fila 3: salida del autoencoder.</figcaption>
+</figure>
+<p>El autoencoder reduce el MSE de 0,11544 a 0,01089 (10,6 veces menos), sube el PSNR de 9,39 a <b>20,01 dB</b> y el SSIM de 0,3752 a <b>0,8604</b>. En la matriz, los diez dígitos se reconocen con claridad, cuando en la entrada apenas se distinguen: el cuello de botella de 64 dimensiones no tiene capacidad para guardar ruido aleatorio, así que el modelo aprende cómo son los dígitos y dibuja una versión limpia.</p>
+
+<h2>2.2. Nivel avanzado: varios niveles de ruido</h2>
+<p>Estudiamos seis niveles, σ ∈ {0,1; 0,2; 0,3; 0,5; 0,7; 1,0}, con dos enfoques: un <b>modelo especializado</b> por nivel y un único <b>modelo general</b> entrenado con un σ aleatorio, uniforme en [0, 1], en cada batch (para cuando el nivel de ruido es desconocido). Como referencia sin aprendizaje usamos un <b>filtro de mediana 3x3</b>. PSNR en test (dB):</p>
+<table>
+  <tr><th>σ</th><th>Entrada con ruido</th><th>Mediana 3x3</th><th>AE especializado</th><th>AE general</th><th>SSIM AE especializado</th></tr>
+  <tr><td>0,1</td><td>22,67</td><td>22,10</td><td><b>25,81</b></td><td>22,65</td><td>0,9642</td></tr>
+  <tr><td>0,2</td><td>16,75</td><td>19,38</td><td><b>24,28</b></td><td>22,31</td><td>0,9480</td></tr>
+  <tr><td>0,3</td><td>13,33</td><td>17,23</td><td><b>22,68</b></td><td>21,63</td><td>0,9250</td></tr>
+  <tr><td>0,5</td><td>9,39</td><td>14,20</td><td><b>20,01</b></td><td>19,72</td><td>0,8604</td></tr>
+  <tr><td>0,7</td><td>7,43</td><td>12,02</td><td><b>18,06</b></td><td>17,86</td><td>0,7876</td></tr>
+  <tr><td>1,0</td><td>5,99</td><td>9,71</td><td><b>16,06</b></td><td>15,78</td><td>0,6647</td></tr>
+</table>
+<figure>
+  <img src="../figuras/02_matriz_ruido_100.png" alt="Matriz de eliminación de ruido con sigma 1,0">
+  <figcaption>Figura 2. Eliminación de ruido con σ = 1,0 (modelo especializado): el caso más difícil.</figcaption>
+</figure>
+<ul>
+  <li><b>El aprendizaje aporta mucho frente a un filtro clásico:</b> el autoencoder especializado supera a la mediana en todos los niveles, entre +3,7 dB (σ = 0,1) y +6,3 dB (σ = 1,0). La mediana solo combina píxeles vecinos y deja manchas en el fondo; el autoencoder genera un fondo limpio y trazos continuos.</li>
+  <li><b>Degradación con el ruido:</b> hasta σ = 0,3 las salidas son casi iguales al original. Con σ = 0,7 y 1,0 parte de la información se ha perdido y el modelo dibuja el dígito más plausible: salidas más borrosas y, a veces, ambiguas (en la Figura 2, el 3, el 5 y el 8).</li>
+  <li><b>Especializado frente a general:</b> con ruido medio y alto, el modelo general queda a solo 0,2-0,3 dB de los especializados; con σ = 0,1 pierde 3,2 dB, porque aprende a «limpiar fuerte». Si el nivel de ruido es conocido conviene un modelo especializado; si no, un único modelo general funciona bien en todo el rango.</li>
+</ul>
+
+<!-- ================= 3. SUPERRESOLUCIÓN ================= -->
+<h1>3. Superresolución</h1>
+<p>La entrada es la imagen reducida por promedio de bloques (de 28x28 a 7x7, cada píxel es la media de un bloque de 4x4) y el objetivo es la imagen original de 28x28. Como referencia sin aprendizaje usamos el <b>reescalado bicúbico</b>.</p>
+
+<p><b>Modificación de la arquitectura.</b> La <code>AutoencoderCNN</code> espera entradas de 28x28: sus dos convoluciones con <code>stride=2</code> llegan a 32x7x7 antes de la capa lineal; con una entrada de 7x7 llegarían a 32x2x2 y la capa lineal no encajaría. Hacemos dos cambios mínimos en el <b>encoder</b>: las convoluciones pasan a <code>stride=1</code> (la entrada ya es pequeña) y añadimos <code>AdaptiveAvgPool2d((7, 7))</code>, que lleva el mapa de características a 32x7x7 sea cual sea el tamaño de entrada. El espacio latente (64) y el <b>decoder</b> (7x7 → 14x14 → 28x28) son los de clase, con los mismos 211.905 parámetros. Para una salida de 14x14 basta con sustituir la última <code>ConvTranspose2d</code> por una convolución con <code>stride=1</code>.</p>
+
+<h2>3.1. Nivel básico: de 7x7 y 14x14 a 28x28</h2>
+<figure>
+  <img src="../figuras/03_matriz_sr_7_28.png" alt="Matriz de superresolución de 7x7 a 28x28">
+  <figcaption>Figura 3. Superresolución de 7x7 a 28x28. Fila 1: imágenes reales; fila 2: imágenes reducidas; fila 3: salida del autoencoder.</figcaption>
+</figure>
+<figure>
+  <img src="../figuras/03_matriz_sr_14_28.png" alt="Matriz de superresolución de 14x14 a 28x28">
+  <figcaption>Figura 4. Superresolución de 14x14 a 28x28.</figcaption>
+</figure>
+<p>Con 7x7 el autoencoder obtiene 21,45 dB y SSIM 0,9125, <b>+6,7 dB sobre el bicúbico</b>; con 14x14, 25,54 dB y 0,9657 (+4,9 dB). Los dígitos generados tienen trazos nítidos y un aspecto muy cercano al original, mientras que el bicúbico solo suaviza los bloques de la imagen reducida: interpola entre píxeles vecinos y no puede recuperar detalle que no está en la entrada. El autoencoder, en cambio, ha aprendido cómo son los dígitos y genera el más plausible. Esto explica también sus errores: con 7x7 el 3 se convierte en un 8, porque la imagen reducida no contiene información suficiente para distinguirlos.</p>
+
+<h2>3.2. Nivel avanzado: otras resoluciones de entrada y de salida</h2>
+<p>Ampliamos el estudio con una entrada muy reducida de <b>4x4</b> (16 píxeles), una de <b>21x21</b> (factor 1,33, no entero) y una <b>salida de 14x14</b> a partir de 7x7, cuyo objetivo es la imagen original reducida a 14x14.</p>
+<table>
+  <tr><th>Entrada → salida</th><th>PSNR bicúbico</th><th>PSNR autoencoder</th><th>SSIM bicúbico</th><th>SSIM autoencoder</th></tr>
+  <tr><td>4x4 → 28x28</td><td>12,31</td><td><b>17,00</b></td><td>0,1983</td><td><b>0,7355</b></td></tr>
+  <tr><td>7x7 → 28x28</td><td>14,70</td><td><b>21,45</b></td><td>0,5229</td><td><b>0,9125</b></td></tr>
+  <tr><td>14x14 → 28x28</td><td>20,61</td><td><b>25,54</b></td><td>0,8596</td><td><b>0,9657</b></td></tr>
+  <tr><td>21x21 → 28x28</td><td>21,43</td><td><b>25,40</b></td><td>0,8986</td><td><b>0,9651</b></td></tr>
+  <tr><td>7x7 → 14x14</td><td>16,90</td><td><b>24,49</b></td><td>0,7569</td><td><b>0,9559</b></td></tr>
+</table>
+<figure>
+  <img src="../figuras/03_matriz_sr_4_28.png" alt="Matriz de superresolución de 4x4 a 28x28">
+  <figcaption>Figura 5. Superresolución de 4x4 a 28x28: solo 16 píxeles de entrada.</figcaption>
+</figure>
+<figure>
+  <img src="../figuras/03_matriz_sr_7_14.png" alt="Matriz de superresolución de 7x7 a 14x14">
+  <figcaption>Figura 6. Otra resolución de salida: de 7x7 a 14x14.</figcaption>
+</figure>
+<ul>
+  <li><b>Resolución de entrada:</b> la calidad sube mucho de 4x4 a 14x14, pero 21x21 ya no mejora (25,40 frente a 25,54 dB): con 14x14 y 21x21 el modelo se acerca al techo que impone el espacio latente de 64 dimensiones (26,75 dB en la reconstrucción simple de la sección 1.1).</li>
+  <li><b>Con solo 16 píxeles</b> el autoencoder aún reconstruye la mayoría de los dígitos (SSIM 0,74 frente a 0,20 del bicúbico), aunque algunos, como el 5 y el 8, salen deformados.</li>
+  <li><b>Salida de 14x14:</b> cambiando solo la última capa del decoder, el modelo también supera claramente al bicúbico (24,49 frente a 16,90 dB).</li>
+</ul>
+
+<!-- ================= 4. CONCLUSIONES ================= -->
+<h1>4. Conclusiones</h1>
+<ul>
+  <li>El <b>autoencoder convolucional</b> es la mejor arquitectura para imágenes: mejores resultados con menos de la mitad de parámetros que el denso.</li>
+  <li>En <b>eliminación de ruido</b>, recupera dígitos reconocibles incluso con σ = 1,0 y supera al filtro de mediana entre 3,7 y 6,3 dB. Un modelo general entrenado con ruido aleatorio es una buena alternativa cuando el nivel de ruido es desconocido.</li>
+  <li>En <b>superresolución</b>, basta con adaptar el encoder (stride 1 y pooling adaptativo) para aceptar cualquier tamaño de entrada. El autoencoder supera al bicúbico en todas las resoluciones (entre +4 y +7,6 dB) y genera imágenes de aspecto muy cercano al original.</li>
+  <li>En las dos tareas el autoencoder no se limita a filtrar: <b>genera el dígito más plausible</b> según lo aprendido. Por eso mejora tanto a los métodos clásicos y, cuando falta información (ruido muy alto o entrada de 4x4), puede confundir dígitos parecidos.</li>
+  <li><b>Limitaciones:</b> solo hemos probado ruido gaussiano y reducción por promedio de bloques, 10 épocas con una única semilla, y MNIST es un problema sencillo, con fondo uniforme y formas regulares.</li>
+</ul>
+
+<h2>Código entregado</h2>
+<p>Todo el código está en el repositorio <code>github.com/aa2-autoencoders/AA2-Practica2-Autoencoders</code>, que incluye los modelos entrenados, por lo que los notebooks se pueden ejecutar sin reentrenar (<code>REENTRENAR = False</code>):</p>
+<ul>
+  <li><code>utils.py</code>: datos, entrenamiento, evaluación (MSE, PSNR, SSIM) y figuras, comunes a todos los notebooks.</li>
+  <li><code>01_eleccion_arquitectura.ipynb</code>: comparativa entre el autoencoder denso y el convolucional.</li>
+  <li><code>02_eliminacion_ruido.ipynb</code> y <code>03_superresolucion.ipynb</code>: las dos tareas, con sus niveles básico y avanzado.</li>
+  <li><code>figuras/</code>, <code>modelos/</code> y <code>resultados/</code>: matrices de imágenes, pesos entrenados y tablas de métricas en CSV. El <code>README.md</code> explica la instalación y la ejecución.</li>
+</ul>
+
+</body>
+</html>
